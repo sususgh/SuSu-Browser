@@ -1,13 +1,24 @@
 # SuSu Browser
 
-Android-first Chromium-based browser with native Kotlin UI, Android System WebView, Google/Bing search, and a Rust download bridge.
+Android-first Chromium-based browser with native Kotlin UI, Android System WebView, Google/Bing search, a Rust download bridge, and built-in privacy protection.
 
 ## Architecture
 - Native Android UI: Kotlin + AndroidX.
 - Rendering: Android System WebView (Chromium-based and updated by the device/provider). This is not a bundled full Chromium source build.
 - Search: Google and Bing, switchable from the address bar.
 - Downloads: JNI bridge to the shared `susu-download-core` crate from [SUSU-Download-Manager](https://github.com/sususgh/SUSU-Download-Manager), pinned to commit `81795da9abc54bc49f5253d83294d65a70514a8c` while its PR is under review.
+- Protection: on-device domain filtering using the domain-rule subset of the open-source [AdGuard DNS filter](https://github.com/AdguardTeam/AdGuardSDNSFilter) plus the [URLhaus hostfile](https://urlhaus.abuse.ch/). Rules are cached locally and can be refreshed from the shield menu.
+- Browser safety: Android WebView Safe Browsing is enabled; TLS certificate errors are always cancelled; mixed content and third-party cookies are disabled.
 - Initial target: Android phones, min SDK 26.
+
+## Protection scope and privacy
+- Blocks matching ad/tracker/malware domains for WebView navigations and subresource requests.
+- Supports domain-wide AdGuard DNS rules, exception rules, and hosts-file entries. Cosmetic hiding and arbitrary scriptlet rules are deliberately not claimed as supported.
+- Safe Browsing checks known unsafe URLs; URLhaus adds a second threat-domain source. Neither source guarantees detection of every malicious site.
+- Filter downloads are processed and cached on-device. This module does not upload browsing history or page contents.
+- HTTPS is protected by normal certificate validation and Safe Browsing. The browser does **not** decrypt HTTPS traffic, install a user CA, or perform man-in-the-middle inspection.
+- The shield menu toggles blocking, refreshes lists, shows session block counts, and clears history/cache/cookies.
+- Domain-level filtering cannot remove first-party ads served from the same host as page content and may occasionally break a site.
 
 ## Build
 Requirements: JDK 17, Android SDK/NDK, Rust stable, and cargo-ndk.
@@ -15,19 +26,19 @@ Requirements: JDK 17, Android SDK/NDK, Rust stable, and cargo-ndk.
 ```bash
 cargo install cargo-ndk
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --manifest-path native/Cargo.toml --release
+cargo ndk --manifest-path native/Cargo.toml -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jniLibs build --release
 gradle assembleDebug
 ```
 
 APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## First milestone
-The starter implementation provides WebView navigation, Google/Bing search switching, and a direct HTTP(S) download flow that asks the user where to save the file and invokes the shared Rust engine.
+The starter implementation provides WebView navigation, Google/Bing search, direct HTTP(S) downloads, and first-pass ad/tracker/threat domain filtering with Safe Browsing and strict TLS error handling.
 
-Not yet implemented: authenticated downloads carrying WebView cookies, persistent pause/resume/cancel, background download notifications, tab management/persistence, content sniffing, media playlist handling, BT, sync, and production signing. These are not considered complete until implemented and tested.
+Not yet implemented: authenticated downloads carrying WebView cookies, persistent pause/resume/cancel, background notifications, tab management/persistence, content sniffing, media playlist handling, BT, sync, full cosmetic/scriptlet ad filtering, per-site allowlists, production signing, and real-device security validation.
 
 ## Security
-- HTTPS certificate errors are not bypassed.
-- No JavaScript bridge is exposed to page content.
-- Downloads stage in app cache and are copied to the user-selected document URI only after the Rust engine succeeds.
+- HTTPS certificate errors are never bypassed.
+- No JavaScript bridge or TLS interception is used.
+- No user-installed root CA is required.
 - Never commit signing keys, API keys, or keystore passwords.
