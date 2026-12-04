@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">SuSu Browser</string>
+    <string name="address_hint">Search Google or enter address</string>
+    <string name="go">Go</string>
+</resources>
