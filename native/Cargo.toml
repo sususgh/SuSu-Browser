@@ -1,0 +1,12 @@
+[package]
+name = "susu-browser-native"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+susu-download-core = { git = "https://github.com/sususgh/SUSU-Download-Manager", rev = "81795da9abc54bc49f5253d83294d65a70514a8c" }
