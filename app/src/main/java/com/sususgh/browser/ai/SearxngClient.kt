@@ -22,6 +22,7 @@ object SearxngClient {
         val endpoint = URL("$base/search?q=$encoded&format=json&language=auto&safesearch=0")
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            instanceFollowRedirects = false
             connectTimeout = 12_000
             readTimeout = 20_000
             setRequestProperty("Accept", "application/json")
@@ -38,7 +39,7 @@ object SearxngClient {
 
             val json = JSONObject(body)
             val array = json.optJSONArray("results") ?: return emptyList()
-            buildList {
+            return buildList {
                 for (index in 0 until minOf(array.length(), 30)) {
                     val item = array.optJSONObject(index) ?: continue
                     val link = item.optString("url")
