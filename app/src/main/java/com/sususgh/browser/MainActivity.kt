@@ -8,9 +8,13 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
+import android.content.Intent
+import org.json.JSONObject
+import org.json.JSONTokener
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.sususgh.browser.ai.SearxngClient
 import com.sususgh.browser.download.NativeDownload
 import com.sususgh.browser.security.ContentBlocker
 import java.io.File
@@ -21,9 +25,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var addressBar: EditText
     private lateinit var engineButton: TextView
     private lateinit var protectionButton: TextView
+    private lateinit var aiButton: TextView
     private lateinit var progress: ProgressBar
     private lateinit var contentBlocker: ContentBlocker
     private val downloadExecutor = Executors.newSingleThreadExecutor()
+    private val aiSearchExecutor = Executors.newSingleThreadExecutor()
     private var searchEngine = "Google"
     private var pendingDownloadUrl: String? = null
 
@@ -42,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         addressBar = findViewById(R.id.addressBar)
         engineButton = findViewById(R.id.engineButton)
         protectionButton = findViewById(R.id.protectionButton)
+        aiButton = findViewById(R.id.aiButton)
         progress = findViewById(R.id.pageProgress)
         contentBlocker = ContentBlocker(this)
         contentBlocker.loadCached()
@@ -110,6 +117,7 @@ class MainActivity : AppCompatActivity() {
             addressBar.hint = "Search $searchEngine or enter address"
         }
         protectionButton.setOnClickListener { showProtectionDialog() }
+        aiButton.setOnClickListener { showAiMenu() }
         addressBar.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
                 navigateFromAddressBar(); true
@@ -201,6 +209,146 @@ class MainActivity : AppCompatActivity() {
         if (contentBlocker.isBlocked(target)) showBlockedPage(target) else webView.loadUrl(target)
     }
 
+
+    private fun showAiMenu() {
+        val actions = arrayOf("AI 网页搜索", "提取当前网页供 AI 阅读", "配置搜索服务")
+        AlertDialog.Builder(this)
+            .setTitle("SuSu AI Search")
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> promptAiSearch()
+                    1 -> extractCurrentPageForAi()
+                    2 -> configureSearchService()
+                }
+            }
+            .show()
+    }
+
+    private fun configureSearchService() {
+        val input = EditText(this).apply {
+            hint = "https://your-searxng-instance.example"
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(getPreferences(MODE_PRIVATE).getString("searxng_instance", ""))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("配置免费 SearXNG 搜索实例")
+            .setMessage("填写你自己部署或信任的 SearXNG HTTPS 地址。浏览器不会默认连接未知的第三方服务。")
+            .setView(input)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val value = input.text.toString().trim().trimEnd('/')
+                if (value.startsWith("https://")) {
+                    getPreferences(MODE_PRIVATE).edit().putString("searxng_instance", value).apply()
+                    Toast.makeText(this, "搜索服务已保存", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "请填写有效的 HTTPS 地址", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun promptAiSearch() {
+        val instance = getPreferences(MODE_PRIVATE).getString("searxng_instance", "").orEmpty()
+        if (instance.isBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("尚未配置搜索服务")
+                .setMessage("先配置一个支持 JSON 输出的 SearXNG 实例，之后即可进行 AI 友好的网页搜索。")
+                .setNegativeButton("稍后", null)
+                .setPositiveButton("现在配置") { _, _ -> configureSearchService() }
+                .show()
+            return
+        }
+        val queryInput = EditText(this).apply {
+            hint = "输入要研究的问题"
+            minLines = 1
+        }
+        AlertDialog.Builder(this)
+            .setTitle("AI 网页搜索")
+            .setView(queryInput)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("搜索") { _, _ ->
+                val query = queryInput.text.toString().trim()
+                if (query.isNotBlank()) runAiWebSearch(instance, query)
+            }
+            .show()
+    }
+
+    private fun runAiWebSearch(instance: String, query: String) {
+        aiButton.isEnabled = false
+        Toast.makeText(this, "正在搜索网页…", Toast.LENGTH_SHORT).show()
+        aiSearchExecutor.execute {
+            try {
+                val results = SearxngClient.search(instance, query)
+                runOnUiThread {
+                    aiButton.isEnabled = true
+                    if (results.isEmpty()) {
+                        AlertDialog.Builder(this).setTitle("没有搜索结果")
+                            .setMessage("搜索服务没有返回可用结果，请检查实例配置或更换搜索源。")
+                            .setPositiveButton("确定", null).show()
+                        return@runOnUiThread
+                    }
+                    val labels = results.mapIndexed { index, item ->
+                        "${index + 1}. ${item.title}\n${item.snippet}\n${item.url}"
+                    }.toTypedArray()
+                    AlertDialog.Builder(this)
+                        .setTitle("搜索结果 · ${results.size} 条")
+                        .setItems(labels) { _, index -> webView.loadUrl(results[index].url) }
+                        .setPositiveButton("完成", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    aiButton.isEnabled = true
+                    AlertDialog.Builder(this).setTitle("AI 搜索失败")
+                        .setMessage(error.message ?: "未知错误")
+                        .setPositiveButton("确定", null).show()
+                }
+            }
+        }
+    }
+
+    @SuppressLint("JavascriptInterface")
+    private fun extractCurrentPageForAi() {
+        val script = """
+            (function() {
+              var text = document.body ? (document.body.innerText || '') : '';
+              return JSON.stringify({
+                title: document.title || '',
+                url: location.href,
+                text: text.slice(0, 24000)
+              });
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script) { encoded ->
+            try {
+                val decoded = JSONTokener(encoded).nextValue() as? String
+                    ?: throw IllegalStateException("无法读取网页内容")
+                val page = JSONObject(decoded)
+                val title = page.optString("title")
+                val url = page.optString("url")
+                val body = page.optString("text")
+                val context = "# ${title}\n\n来源：${url}\n\n${body}\n\n---\n由 SuSu Browser 提取；请 AI 对正文进行分析并保留来源链接。"
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("SuSu AI Web Context", context))
+                AlertDialog.Builder(this)
+                    .setTitle("网页内容已提取")
+                    .setMessage("已提取当前页面正文（最多 24,000 字符），并复制为 Markdown 格式。可粘贴到 DeepSeek 或其他 AI。\n\n来源：${url}")
+                    .setPositiveButton("分享给 AI") { _, _ ->
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, title)
+                            putExtra(Intent.EXTRA_TEXT, context)
+                        }
+                        startActivity(Intent.createChooser(send, "发送网页上下文"))
+                    }
+                    .setNegativeButton("关闭", null)
+                    .show()
+            } catch (error: Exception) {
+                Toast.makeText(this, "网页提取失败：${error.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun downloadToUri(url: String, targetUri: Uri) {
         Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
         downloadExecutor.execute {
@@ -230,6 +378,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         downloadExecutor.shutdown()
+        aiSearchExecutor.shutdown()
         webView.destroy()
         super.onDestroy()
     }
