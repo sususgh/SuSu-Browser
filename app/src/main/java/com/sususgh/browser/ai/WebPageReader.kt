@@ -44,14 +44,40 @@ object WebPageReader {
         return try {
             val addresses = InetAddress.getAllByName(host)
             addresses.isNotEmpty() && addresses.all { address ->
-                    !address.isAnyLocalAddress &&
-                        !address.isLoopbackAddress &&
-                        !address.isLinkLocalAddress &&
-                        !address.isSiteLocalAddress &&
-                        !address.isMulticastAddress
+                if (address.isAnyLocalAddress || address.isLoopbackAddress ||
+                    address.isLinkLocalAddress || address.isSiteLocalAddress ||
+                    address.isMulticastAddress) {
+                    false
+                } else {
+                    val bytes = address.address.map { it.toInt() and 0xff }
+                    if (bytes.size == 4) {
+                        val a = bytes[0]
+                        val b = bytes[1]
+                        val c = bytes[2]
+                        !(a == 0 || a == 10 || a == 127 || a >= 224 ||
+                            (a == 100 && b in 64..127) ||
+                            (a == 169 && b == 254) ||
+                            (a == 172 && b in 16..31) ||
+                            (a == 192 && b == 168) ||
+                            (a == 192 && b == 0 && c == 0) ||
+                            (a == 192 && b == 0 && c == 2) ||
+                            (a == 198 && b in 18..19) ||
+                            (a == 198 && b == 51 && c == 100) ||
+                            (a == 203 && b == 0 && c == 113))
+                    } else if (bytes.size == 16) {
+                        val first = bytes[0]
+                        val second = bytes[1]
+                        !((first and 0xfe) == 0xfc ||
+                            (first == 0xfe && (second and 0xc0) == 0x80) ||
+                            first == 0xff)
+                    } else {
+                        false
+                    }
                 }
+            }
         } catch (_: Exception) {
             false
         }
     }
+}
 }
