@@ -255,7 +255,7 @@ class MainActivity : AppCompatActivity() {
     private fun configureAiModel() {
         val prefs = getPreferences(MODE_PRIVATE)
         val endpoint = EditText(this).apply {
-            hint = "https://api.deepseek.com/v1 或 http://192.168.1.20:11434/v1"
+            hint = "https://api.deepseek.com 或 http://192.168.1.20:11434/v1"
             setSingleLine(true)
             setText(prefs.getString("ai_base_url", ""))
         }
