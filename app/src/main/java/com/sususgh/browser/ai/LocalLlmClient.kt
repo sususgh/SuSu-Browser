@@ -31,6 +31,7 @@ object LocalLlmClient {
 
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 120_000
             doOutput = true
@@ -83,7 +84,7 @@ object LocalLlmClient {
     private fun isPrivateLanHttp(value: String): Boolean {
         return try {
             val url = URL(value)
-            if (url.protocol != "http") return false
+            if (url.protocol != "http" || url.userInfo != null || url.query != null || url.ref != null) return false
             val parts = url.host.split(".").map { it.toIntOrNull() ?: return false }
             if (parts.size != 4 || parts.any { it !in 0..255 }) return false
             val a = parts[0]
