@@ -34,7 +34,7 @@ object WebPageReader {
         }
 
         val document = response.parse()
-        val text = document.body()?.text().orEmpty().take(12_000)
+        val text = document.body()?.text().orEmpty().take(3_000)
         require(text.isNotBlank()) { "网页没有可提取的正文" }
         val finalUrl = response.url().toExternalForm()
         return ReadWebPage(document.title().ifBlank { finalUrl }, finalUrl, text)
