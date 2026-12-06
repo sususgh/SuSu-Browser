@@ -15,6 +15,9 @@
             android:imeOptions="actionGo" android:inputType="textUri" android:maxLines="1"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:selectAllOnFocus="true"
             android:textColor="#FFFFFF" android:textColorHint="#AAB6C8" android:textSize="14sp" />
+        <TextView android:id="@+id/aiButton" android:layout_width="34dp"
+            android:layout_height="42dp" android:gravity="center" android:text="AI"
+            android:textColor="#8FE3B0" android:textStyle="bold" android:textSize="12sp" />
         <TextView android:id="@+id/goButton" android:layout_width="38dp"
             android:layout_height="42dp" android:gravity="center" android:text="@string/go"
             android:textColor="#8AB4FF" android:textStyle="bold" />
