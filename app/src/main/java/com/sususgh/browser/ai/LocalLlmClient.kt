@@ -93,7 +93,7 @@ object LocalLlmClient {
                 (a == 192 && b == 168) ||
                 a == 127 ||
                 (a == 169 && b == 254) ||
-                value.contains("10.0.2.2")
+                (a == 10 && b == 0 && parts[2] == 2 && parts[3] == 2)
         } catch (_: Exception) {
             false
         }
