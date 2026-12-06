@@ -42,8 +42,8 @@ object WebPageReader {
 
     private fun isPublicHost(host: String): Boolean {
         return try {
-            InetAddress.getAllByName(host).isNotEmpty() &&
-                InetAddress.getAllByName(host).all { address ->
+            val addresses = InetAddress.getAllByName(host)
+            addresses.isNotEmpty() && addresses.all { address ->
                     !address.isAnyLocalAddress &&
                         !address.isLoopbackAddress &&
                         !address.isLinkLocalAddress &&
