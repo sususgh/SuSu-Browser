@@ -37,6 +37,26 @@ The starter implementation provides WebView navigation, Google/Bing search, dire
 
 Not yet implemented: authenticated downloads carrying WebView cookies, persistent pause/resume/cancel, background notifications, tab management/persistence, content sniffing, media playlist handling, BT, sync, full cosmetic/scriptlet ad filtering, per-site allowlists, production signing, and real-device security validation.
 
+
+## AI-friendly web search (0.2.0 development)
+
+The browser now includes an **AI** toolbar action with:
+- Configurable SearXNG JSON search. Bring your own trusted HTTPS SearXNG instance; no paid search API or hard-coded third-party endpoint is used.
+- Search results with titles, snippets, and original source URLs; selecting a result opens it in the existing protected WebView.
+- Current-page extraction into Markdown with title, canonical page URL, and up to 24,000 characters of visible page text.
+- One-tap clipboard export and Android share-sheet handoff to DeepSeek or another AI client.
+
+### Configure
+
+1. Deploy or choose a SearXNG instance that you trust and enable its JSON search format.
+2. In SuSu Browser, tap **AI → Configure search service** and enter its HTTPS base URL.
+3. Tap **AI → AI web search** to search. Select a result to open it.
+4. Tap **AI → Extract current page for AI** to copy/share the page context.
+
+The browser does not silently upload browsing history or page contents to an AI provider. Search queries are sent only to the SearXNG instance explicitly configured by the user. Page extraction runs in the current WebView and is exported only after the user requests it.
+
+This milestone provides AI-ready retrieval and context export; it does not yet invoke a model automatically or provide a hosted search backend. A local or self-hosted model can consume the exported Markdown.
+
 ## Security
 - HTTPS certificate errors are never bypassed.
 - No JavaScript bridge or TLS interception is used.
