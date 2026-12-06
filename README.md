@@ -38,6 +38,11 @@ The starter implementation provides WebView navigation, Google/Bing search, dire
 Not yet implemented: authenticated downloads carrying WebView cookies, persistent pause/resume/cancel, background notifications, tab management/persistence, content sniffing, media playlist handling, BT, sync, full cosmetic/scriptlet ad filtering, per-site allowlists, production signing, and real-device security validation.
 
 
+
+### AI model and multi-source research
+
+Configure an OpenAI-compatible model endpoint in **AI → Configure AI model interface**. DeepSeek uses HTTPS; Ollama can be reached over a trusted private LAN using its `/v1` endpoint (HTTP is limited by the model client to private IPv4 addresses). API keys are encrypted with Android Keystore. AI research reads up to three HTTPS search-result pages with strict size limits and asks the configured model to synthesize evidence with numbered source links. See [AI-SEARCH.md](AI-SEARCH.md) for setup and security details.
+
 ## AI-friendly web search (0.2.0 development)
 
 The browser now includes an **AI** toolbar action with:
